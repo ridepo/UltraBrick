@@ -89,8 +89,12 @@ class UltraBrick:
     """
 
     def negamax(self, depth, alpha, beta):
-        legal_moves = self.board.legal_moves
-        if depth == 0 or legal_moves.count() == 0:
+
+        if depth == 0:
+            self.nodes += 1
+            return self.position_eval()
+        legal_moves = list(self.board.legal_moves)
+        if not legal_moves:
             self.nodes += 1
             return self.position_eval()
         best_eval = NEGATIVE_INFINITY
@@ -124,8 +128,8 @@ class UltraBrick:
         best_eval = NEGATIVE_INFINITY
         depth = 1
 
-        legal_moves = self.board.legal_moves
-        if legal_moves.count() == 0:
+        legal_moves = list(self.board.legal_moves)
+        if not legal_moves:
             return "(none)"
 
         if self.board.turn is chess.WHITE:
