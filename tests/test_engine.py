@@ -1,0 +1,180 @@
+import io
+import sys
+import unittest
+import os
+import time
+
+import chess
+from chess import engine
+import UltraBrick
+import contextlib
+import tempfile
+import subprocess
+
+
+class TestBasicFunctions(unittest.TestCase):
+
+    def test_format_eval_cp(self):
+        self.assertEqual(UltraBrick.format_eval(engine.Cp(0)), 'cp 0')
+        self.assertEqual(UltraBrick.format_eval(engine.Cp(10)), 'cp 10')
+        self.assertEqual(UltraBrick.format_eval(engine.Cp(-10)), 'cp -10')
+
+
+    def test_format_eval_mate(self):
+        self.assertEqual(UltraBrick.format_eval(engine.Mate(0)), 'mate 0')
+        self.assertEqual(UltraBrick.format_eval(engine.Mate(1)), 'mate 1')
+        self.assertEqual(UltraBrick.format_eval(engine.Mate(-3)), 'mate -3')
+
+
+    def test_infinities(self):
+        self.assertLess(UltraBrick.NEGATIVE_INFINITY, UltraBrick.POSITIVE_INFINITY)
+        self.assertLess(UltraBrick.NEGATIVE_INFINITY, engine.Cp(0))
+        self.assertLess(UltraBrick.NEGATIVE_INFINITY, engine.Cp(-10))
+        self.assertLess(UltraBrick.NEGATIVE_INFINITY, engine.Mate(-10))
+        self.assertLess(engine.Cp(0), UltraBrick.POSITIVE_INFINITY)
+        self.assertLess(engine.Cp(10), UltraBrick.POSITIVE_INFINITY)
+        self.assertLess(engine.Mate(10), UltraBrick.POSITIVE_INFINITY)
+
+
+
+class TestPositionEval(unittest.TestCase):
+    def setUp(self) -> None:
+        self.ultrabrick = UltraBrick.UltraBrick()
+
+    def test_checkmate(self):
+        self.ultrabrick.set_fen('7k/6Q1/6K1/8/8/8/8/8 b - - 0 1')
+        self.assertEqual(self.ultrabrick.position_eval(), engine.Mate(-1))
+
+    def test_stalemate(self):
+        self.ultrabrick.set_fen('7k/5Q2/8/8/8/8/8/4K3 b - - 0 1')
+        self.assertEqual(self.ultrabrick.position_eval(), engine.Cp(0))
+
+    def test_mirror(self):
+        self.ultrabrick.set_fen('8/8/7K/2B5/2N2k2/8/4R3/8 w - - 0 1')
+        temp_eval = self.ultrabrick.position_eval()
+        self.ultrabrick.board = self.ultrabrick.board.mirror()
+        self.assertEqual(self.ultrabrick.position_eval(), temp_eval)
+
+
+class TestSearchEval(unittest.TestCase):
+    def setUp(self) -> None:
+        self.ultrabrick = UltraBrick.UltraBrick()
+
+    def search_score(self, fen):
+        result = ''
+        results_number = 0
+        self.ultrabrick.set_fen(fen)
+        with contextlib.redirect_stdout(io.StringIO()) as f:
+            self.ultrabrick.negamax_root(500, 0, 0)
+            s = f.getvalue()
+        for line in s.splitlines():
+            if line.startswith('info score '):
+                results_number += 1
+                line_split = line.split(" ")
+                result = line_split[2] + " " + line_split[3]
+        return result, results_number
+
+    def test_checkmate(self):
+        result, results_number = self.search_score('8/8/8/6NK/2B5/2Q5/k7/8 b - - 0 1')
+        self.assertEqual(results_number, 1)
+        self.assertEqual(result, "mate -2")
+
+        result, results_number = self.search_score('8/6qr/4K3/8/8/6b1/8/2k5 b - - 0 1')
+        self.assertEqual(results_number, 1)
+        self.assertEqual(result, "mate 1")
+
+class TestUCI(unittest.TestCase):
+    def setUp(self) -> None:
+        test_dir = os.path.dirname(os.path.abspath(__file__))
+        engine_path = os.path.join(test_dir, '..', 'UltraBrick.py')
+        self.ultrabrick = engine.SimpleEngine.popen_uci([sys.executable, engine_path])
+
+    def tearDown(self) -> None:
+        self.ultrabrick.quit()
+
+    def test_name(self):
+        self.assertEqual(self.ultrabrick.id["name"], "UltraBrick")
+
+    def test_legal_move(self):
+        board = chess.Board()
+        result = self.ultrabrick.play(board, chess.engine.Limit(time=0.5)).move
+        self.assertIn(result, board.legal_moves)
+
+    def test_one_legal_move(self):
+        board = chess.Board('7k/8/6K1/6Q1/8/8/8/8 b - - 0 1')
+        result = self.ultrabrick.play(board, chess.engine.Limit(time=0.5)).move
+        self.assertEqual(result, chess.Move.from_uci('h8g8'))
+
+    def test_no_legal_move(self):
+        board = chess.Board('7k/6Q1/6K1/8/8/8/8/8 b - - 0 1')
+        result = self.ultrabrick.play(board, chess.engine.Limit(time=0.5)).move
+        self.assertIsNone(result)
+
+    def test_best_legal_move(self):
+        board = chess.Board('8/6qr/4K3/8/8/6b1/8/2k5 b - - 0 1')
+        result = self.ultrabrick.play(board, chess.engine.Limit(time=0.5)).move
+        if result is None:
+            self.fail("the engine returned no move")
+        board.push(result)
+        self.assertTrue(board.is_checkmate())
+
+
+    def test_mate(self):
+        mates =[
+            ('1rb5/4r3/3p1npb/3kp1P1/1P3P1P/5nR1/2Q1BK2/bN4NR w - - 0 1', 1),
+            ('8/6qr/4K3/8/8/6b1/8/2k5 b - - 0 1', 1),
+            ('2r3k1/p4p2/3Rp2p/1p2Pqp1/6K1/1P4P1/P3Q2P/8 w - - 3 3', -1),
+            ('r1bq2r1/b4pk1/p1pp1p1Q/1p2pP2/1P2P1PB/3P4/1PP3P1/R3K2R b - - 1 1', -1),
+            ('8/1N2N3/2r5/3qp2R/QP2kp1K/5R2/6B1/6B1 w - - 0 1', 2),
+            ('2r3k1/p4p2/3Rp1qp/1p2P1pK/8/1P4P1/P3Q2P/8 w - - 1 2', -2)
+        ]
+        for fen, moves_to_mate in mates:
+            with self.subTest(fen=fen):
+                board = chess.Board(fen)
+                result = self.ultrabrick.play(board, info=chess.engine.INFO_SCORE, limit=chess.engine.Limit(time=5))
+                self.assertEqual(result.info['score'].relative, chess.engine.Mate(moves_to_mate))
+
+
+    def test_time_limit(self):
+        board = chess.Board()
+        start_time = time.perf_counter()
+        self.ultrabrick.play(board, chess.engine.Limit(time=1))
+        durata = time.perf_counter() - start_time
+        self.assertLess(durata, 3)
+
+class TestAgainstPublished(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.t = tempfile.TemporaryDirectory('testdir')
+        test_dir = os.path.dirname(os.path.abspath(__file__))
+        archive = subprocess.run(["git", "archive", "0.2.0"], stdout=subprocess.PIPE, check=True, cwd=os.path.join(test_dir, '..'))
+        subprocess.run(["tar", "-x", "-C", cls.t.name], input=archive.stdout, check=True)
+
+        engine_path = os.path.join(cls.t.name, 'UltraBrick.py')
+        cls.ultrabrick_published = engine.SimpleEngine.popen_uci([sys.executable, engine_path])
+
+
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.ultrabrick_published.quit()
+        cls.t.cleanup()
+
+    def test_extracted_files(self):
+        self.assertTrue(os.path.exists(os.path.join(self.t.name, 'UltraBrick.py')))
+        self.assertTrue(os.path.exists(os.path.join(self.t.name, 'PeSTO.py')))
+
+    def test_legal_move(self):
+        board = chess.Board()
+        result = self.ultrabrick_published.play(board, chess.engine.Limit(time=0.5)).move
+        self.assertIn(result, board.legal_moves)
+
+
+
+
+
+
+
+
+

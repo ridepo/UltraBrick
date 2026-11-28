@@ -16,54 +16,23 @@
 import copy
 import time
 import chess
+from chess import engine
 import PeSTO
 
+POSITIVE_INFINITY = engine.MateGiven
+NEGATIVE_INFINITY = engine.Mate(0)
 
 def format_eval(evaluation):
-    if evaluation[0] == -2:
-        return "inf -1"
-    elif evaluation[0] == -1:
-        return "mate " + str(-evaluation[1])
-    elif evaluation[0] == 0:
-        return "cp " + str(evaluation[1])
-    elif evaluation[0] == 1:
-        return "mate " + str(-evaluation[1])
-    elif evaluation[0] == 2:
-        return "inf 1"
+    if evaluation.is_mate():
+        return "mate " + str(evaluation.mate())
     else:
-        print(f"impossible evaluation {evaluation}")
-
-
-def is_better_eval(eval_1, eval_2):  # Returns True is the first eval is better, False otherwise.
-    if eval_1[0] > eval_2[0]:
-        return True
-    elif eval_1[0] == eval_2[0] and eval_1[1] > eval_2[1]:
-        return True
-    else:
-        return False
-
-def max_eval(eval_1, eval_2):
-    if is_better_eval(eval_1, eval_2):
-        return eval_1
-    else:
-        return eval_2
-
-def min_eval(eval_1, eval_2):
-    if is_better_eval(eval_1, eval_2):
-        return eval_2
-    else:
-        return eval_1
-
-def is_worse_or_equal_eval(eval_1, eval_2):
-    return not is_better_eval(eval_1, eval_2)
+        return "cp " + str(evaluation.score())
 
 def sort_moves(m_list):
-    return sorted(m_list, reverse=True, key=lambda x: (x[1][0], x[1][1]))
+    return sorted(m_list, reverse=True, key=lambda x: x[1])
 
-def negate_eval(evaluation):
-    return [- evaluation[0], - evaluation[1]]
 
-class Engine:
+class UltraBrick:
     def __init__(self):
         self.name = "UltraBrick"
         self.author = "Riccardo De Ponti"
@@ -79,9 +48,9 @@ class Engine:
 
     def position_eval(self):
         if self.board.is_stalemate():
-            return [0, 0]
+            return engine.Cp(0)
         if self.board.is_checkmate():
-                return [-1, 1]
+            return engine.Mate(-1)
 
         middlegame = [0, 0]
         endgame = [0, 0]
@@ -106,7 +75,7 @@ class Engine:
         if self.board.turn == chess.BLACK:
             value = - value
 
-        return [0, int(value)]
+        return engine.Cp(int(value))
 
     def print_info(self, depth, best_eval, best_move):
         print(f"info depth {depth} nodes {self.nodes} "
@@ -120,23 +89,26 @@ class Engine:
     """
 
     def negamax(self, depth, alpha, beta):
-        if depth == 0 or self.board.legal_moves.count() == 0:
+        legal_moves = self.board.legal_moves
+        if depth == 0 or legal_moves.count() == 0:
             self.nodes += 1
             return self.position_eval()
-        best_eval = [-2, 0]
-        for eval_move in self.board.legal_moves:
+        best_eval = NEGATIVE_INFINITY
+        for eval_move in legal_moves:
             self.board.push(eval_move)
-            temp_eval = negate_eval(self.negamax(depth - 1, alpha=negate_eval(beta), beta=negate_eval(alpha)))
+            temp_eval = -self.negamax(depth=depth-1, alpha=-beta, beta=-alpha)
             self.board.pop()
-            if temp_eval == [1, -((depth+1)//2)]:  # we found the shortest mate
+
+            if temp_eval == engine.Mate((depth+1)//2):  # we found the shortest mate
                 self.nodes += 1
                 return temp_eval
-            best_eval = max_eval(best_eval, temp_eval)
-            alpha = max_eval(alpha, best_eval)
-            if is_worse_or_equal_eval(beta, alpha):
+
+            best_eval = max(best_eval, temp_eval)
+            alpha = max(alpha, best_eval)
+            if alpha >= beta:
                 break
-        if best_eval[0] == -1:
-            best_eval[1] += 1
+        if best_eval.is_mate() and best_eval.mate() < 0:
+            best_eval = engine.Mate(best_eval.mate() - 1)
         self.nodes += 1
         return best_eval
 
@@ -149,10 +121,11 @@ class Engine:
     def negamax_root(self, move_time, white_time, black_time):
         self.start_time = time.perf_counter_ns()
         self.nodes = 0
-        best_eval = [-2, 0]
+        best_eval = NEGATIVE_INFINITY
         depth = 1
 
-        if self.board.legal_moves.count() == 0:
+        legal_moves = self.board.legal_moves
+        if legal_moves.count() == 0:
             return "(none)"
 
         if self.board.turn is chess.WHITE:
@@ -164,8 +137,8 @@ class Engine:
 
         # Populate a list of list with legal moves and temporary evaluations
         moves_list = []
-        for append_move in self.board.legal_moves:
-            moves_list.append([append_move, [0, 0]])
+        for append_move in legal_moves:
+            moves_list.append([append_move, engine.Cp(0)])
 
         # Set stop time for search
         # UCI uses milliseconds
@@ -187,8 +160,8 @@ class Engine:
 
         # Iterate search at increasing depth until time runs out.
         while self.is_running():
-            alpha = [-2, 0]
-            beta = [2, 0]
+            alpha = NEGATIVE_INFINITY
+            beta = POSITIVE_INFINITY
             # A list of evaluated moves
             evaluated_moves_list = []
             for i in range(len(moves_list)):
@@ -196,75 +169,92 @@ class Engine:
                     break
                 self.board.push(moves_list[i][0])
                 print(f"info depth {depth} currmove {moves_list[i][0]} currmovenumber {i + 1}")
-                evaluated_moves_list.append([moves_list[i][0], negate_eval(self.negamax(depth -1, alpha=negate_eval(beta), beta=negate_eval(alpha)))])
+                evaluated_moves_list.append([moves_list[i][0], -self.negamax(depth=depth-1, alpha=-beta, beta=-alpha)])
                 self.board.pop()
-                if evaluated_moves_list[i][1] == [1, -((depth+1)//2)]: # we found the shortest mate
+
+                if evaluated_moves_list[i][1] == engine.Mate((depth+1)//2): # we found the shortest mate
                     best_eval = evaluated_moves_list[i][1]
                     best_move = evaluated_moves_list[i][0]
                     self.nodes += 1
                     self.print_info(depth, best_eval, best_move)
                     print(f"info score {format_eval(best_eval)} depth {depth-1}", flush=True)
                     return best_move
-                alpha = max_eval(alpha, evaluated_moves_list[i][1])
-                if is_worse_or_equal_eval(beta, alpha):
+
+                alpha = max(alpha, evaluated_moves_list[i][1])
+                if alpha >= beta:
                     break
-            moves_list = copy.deepcopy(evaluated_moves_list)
+            completed_loop = len(moves_list) == len(evaluated_moves_list)
+            if evaluated_moves_list:
+                moves_list = copy.deepcopy(evaluated_moves_list)
 
             """ We sort the moves list
             """
             moves_list = sort_moves(moves_list)
             best_eval = moves_list[0][1]
             best_move = moves_list[0][0]
+
+            if completed_loop:
+                if best_eval == engine.Mate(-((depth + 1) // 2)):  # best move is shortest mate possible for opponent
+                    self.nodes += 1
+                    self.print_info(depth, best_eval, best_move)
+                    print(f"info score {format_eval(best_eval)} depth {depth - 1}", flush=True)
+                    return best_move
+
             self.print_info(depth, best_eval, best_move)
             depth += 1
         self.nodes += 1
         print(f"info score {format_eval(best_eval)} depth {depth-1}", flush=True)
         return moves_list[0][0]
 
-engine = Engine()
+def main():
 
-while True:
-    command_string = input()
+    ultrabrick = UltraBrick()
 
-    command = command_string.split()
-    if len(command) == 0:
-        continue
+    while True:
+        command_string = input()
 
-    if command[0] == "uci":
-        print(f"id name {engine.name}")
-        print(f"id author {engine.author}")
-        print("uciok")
+        command = command_string.split()
+        if len(command) == 0:
+            continue
 
-    elif command[0] == "isready":
-        print("readyok")
+        if command[0] == "uci":
+            print(f"id name {ultrabrick.name}")
+            print(f"id author {ultrabrick.author}")
+            print("uciok")
 
-    elif command[0] == "ucinewgame":
-        engine.board.reset()
+        elif command[0] == "isready":
+            print("readyok")
 
-    elif command[0] == "quit":
-        quit()
+        elif command[0] == "ucinewgame":
+            ultrabrick.board.reset()
 
-    elif command[0] == "position":
-        if command[1] == "fen":
-            engine.set_fen(' '.join(command[2:]))
-        elif command[1] == "startpos":
-            engine.board.reset()
-            if len(command) > 2:
-                if command[2] == "moves":
-                    engine.board.reset()
-                    for move in command[3:]:
-                        engine.board.push_uci(move)
+        elif command[0] == "quit":
+            quit()
 
-    elif command[0] == "go":  # TODO: command parsing needs to be redone
-        movetime = 0
-        wtime = 0
-        btime = 0
-        if len(command) > 1:
-            if command[1] == "movetime":
-                movetime = int(command[2])
-        if len(command) > 3:
-            if command[1] == "wtime":
-                wtime = int(command[2])
-            if command[3] == "btime":
-                btime = int(command[4])
-        print(f"bestmove {engine.negamax_root(movetime, wtime, btime)}")
+        elif command[0] == "position":
+            if command[1] == "fen":
+                ultrabrick.set_fen(' '.join(command[2:]))
+            elif command[1] == "startpos":
+                ultrabrick.board.reset()
+                if len(command) > 2:
+                    if command[2] == "moves":
+                        ultrabrick.board.reset()
+                        for move in command[3:]:
+                            ultrabrick.board.push_uci(move)
+
+        elif command[0] == "go":  # TODO: command parsing needs to be redone
+            movetime = 0
+            wtime = 0
+            btime = 0
+            if len(command) > 1:
+                if command[1] == "movetime":
+                    movetime = int(command[2])
+            if len(command) > 3:
+                if command[1] == "wtime":
+                    wtime = int(command[2])
+                if command[3] == "btime":
+                    btime = int(command[4])
+            print(f"bestmove {ultrabrick.negamax_root(move_time=movetime, white_time=wtime, black_time=btime)}")
+
+if __name__ == "__main__":
+    main()
