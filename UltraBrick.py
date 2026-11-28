@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (C) <2024-2025>  <Riccardo De Ponti>
+# Copyright (C) <2024-2026>  <Riccardo De Ponti>
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -31,6 +31,17 @@ def format_eval(evaluation):
 def sort_moves(m_list):
     return sorted(m_list, reverse=True, key=lambda x: x[1])
 
+MVV_LVA_VALUE = {chess.PAWN: 1, chess.KNIGHT: 3.1, chess.BISHOP: 3.2, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 10}
+
+def mvv_lva_eval(board, move):
+    if not board.is_capture(move):
+        return 0
+    if board.is_en_passant(move):
+        victim = chess.PAWN
+    else:
+        victim = board.piece_type_at(move.to_square)
+    attacker = board.piece_type_at(move.from_square)
+    return MVV_LVA_VALUE[victim] * 1000 - MVV_LVA_VALUE[attacker]
 
 class UltraBrick:
     def __init__(self):
@@ -97,6 +108,7 @@ class UltraBrick:
         if not legal_moves:
             self.nodes += 1
             return self.position_eval()
+        legal_moves.sort(key=lambda m: mvv_lva_eval(board=self.board, move=m), reverse=True)
         best_eval = NEGATIVE_INFINITY
         for eval_move in legal_moves:
             self.board.push(eval_move)
@@ -131,6 +143,7 @@ class UltraBrick:
         legal_moves = list(self.board.legal_moves)
         if not legal_moves:
             return "(none)"
+        legal_moves.sort(key=lambda m: mvv_lva_eval(board=self.board, move=m), reverse=True)
 
         if self.board.turn is chess.WHITE:
             self.player = chess.WHITE

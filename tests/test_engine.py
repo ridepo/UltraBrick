@@ -55,7 +55,6 @@ class TestPositionEval(unittest.TestCase):
         self.ultrabrick.board = self.ultrabrick.board.mirror()
         self.assertEqual(self.ultrabrick.position_eval(), temp_eval)
 
-
 class TestSearchEval(unittest.TestCase):
     def setUp(self) -> None:
         self.ultrabrick = UltraBrick.UltraBrick()
@@ -82,6 +81,29 @@ class TestSearchEval(unittest.TestCase):
         result, results_number = self.search_score('8/6qr/4K3/8/8/6b1/8/2k5 b - - 0 1')
         self.assertEqual(results_number, 1)
         self.assertEqual(result, "mate 1")
+
+class TestSearchDepthEval(unittest.TestCase):
+    def setUp(self) -> None:
+        self.ultrabrick = UltraBrick.UltraBrick()
+
+    def search_depth_score(self, fen, depth):
+        alpha = UltraBrick.NEGATIVE_INFINITY
+        beta = UltraBrick.POSITIVE_INFINITY
+        self.ultrabrick.set_fen(fen)
+        result = self.ultrabrick.negamax(depth=depth, alpha=alpha, beta=beta)
+        return result
+
+    def test_kiwipete(self):
+        result = self.search_depth_score('r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - ',3)
+        self.assertEqual(result, engine.Cp(415))
+        self.assertLess(self.ultrabrick.nodes, 9000)
+
+    def test_italian(self):
+        result = self.search_depth_score('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 6 5',3)
+        self.assertEqual(result, engine.Cp(149))
+        self.assertLess(self.ultrabrick.nodes, 5000)
+
+
 
 class TestUCI(unittest.TestCase):
     def setUp(self) -> None:
@@ -153,8 +175,6 @@ class TestAgainstPublished(unittest.TestCase):
 
         engine_path = os.path.join(cls.t.name, 'UltraBrick.py')
         cls.ultrabrick_published = engine.SimpleEngine.popen_uci([sys.executable, engine_path])
-
-
 
     @classmethod
     def tearDownClass(cls):
