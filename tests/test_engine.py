@@ -3,7 +3,6 @@ import sys
 import unittest
 import os
 import time
-
 import chess
 from chess import engine
 import UltraBrick
@@ -34,8 +33,6 @@ class TestBasicFunctions(unittest.TestCase):
         self.assertLess(engine.Cp(0), UltraBrick.POSITIVE_INFINITY)
         self.assertLess(engine.Cp(10), UltraBrick.POSITIVE_INFINITY)
         self.assertLess(engine.Mate(10), UltraBrick.POSITIVE_INFINITY)
-
-
 
 class TestPositionEval(unittest.TestCase):
     def setUp(self) -> None:
@@ -102,8 +99,6 @@ class TestSearchDepthEval(unittest.TestCase):
         result = self.search_depth_score('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 6 5',3)
         self.assertEqual(result, engine.Cp(149))
         self.assertLess(self.ultrabrick.nodes, 5000)
-
-
 
 class TestUCI(unittest.TestCase):
     def setUp(self) -> None:
@@ -191,9 +186,19 @@ class TestAgainstPublished(unittest.TestCase):
         self.assertIn(result, board.legal_moves)
 
 
+class TestTimeManagement(unittest.TestCase):
 
 
+    def setUp(self) -> None:
+        test_dir = os.path.dirname(os.path.abspath(__file__))
+        self.engine_path = os.path.join(test_dir, '..', 'UltraBrick.py')
 
+    def test_zero_time(self):
+        try:
+           result = subprocess.run([sys.executable, self.engine_path], input="position startpos\ngo wtime 0 btime 0\nquit", capture_output=True, text=True, timeout=5).stdout
+        except subprocess.TimeoutExpired:
+            self.fail("the engine returned no move")
+        self.assertIn("bestmove", result, "no bestmove")
 
 
 

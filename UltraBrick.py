@@ -163,12 +163,12 @@ class UltraBrick:
         if move_time != 0:
             self.stop_time = self.start_time + move_time * 950000
         elif self.board.turn == chess.WHITE:
-            if white_time == 0:
+            if white_time is None:
                 self.stop_time = 0
             else:
                 self.stop_time = self.start_time + white_time * 45000
         else:
-            if black_time == 0:
+            if black_time is None:
                 self.stop_time = 0
             else:
                 self.stop_time = self.start_time + black_time * 45000
@@ -261,8 +261,8 @@ def main():
 
         elif command[0] == "go":  # TODO: command parsing needs to be redone
             movetime = 0
-            wtime = 0
-            btime = 0
+            wtime = None
+            btime = None
             if len(command) > 1:
                 if command[1] == "movetime":
                     movetime = int(command[2])

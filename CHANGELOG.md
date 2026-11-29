@@ -3,6 +3,21 @@
 Releases before 0.3.0 are documented only in the annotated git tags
 (`git tag -n`).
 
+## 0.4.1 - 2026-11-29
+
+### Fixed
+- `go wtime 0 btime 0` (no time left on the clock) made the engine search
+  forever and never answer. A clock value of `0` was treated like "no clock
+  given". `wtime` and `btime` now start as `None`, so `0` means zero
+  milliseconds left: the search stops at once and the engine answers with a
+  move, as Stockfish does. `go` without any limit still searches without a
+  time limit.
+
+### Added
+- `TestTimeManagement.test_zero_time`: sends `go wtime 0 btime 0` to the
+  engine over UCI and requires a `bestmove` within 5 seconds. The suite now
+  has 19 tests.
+
 ## 0.4.0 - 2026-11-28
 
 ### Added
