@@ -267,7 +267,13 @@ def main():
 
         elif command[0] == "position":
             if command[1] == "fen":
-                ultrabrick.set_fen(' '.join(command[2:]))
+                if "moves" in command:
+                    moves_index = command.index("moves")
+                    ultrabrick.set_fen(' '.join(command[2:moves_index]))
+                    for move in command[moves_index + 1:]:
+                        ultrabrick.board.push_uci(move)
+                else:
+                    ultrabrick.set_fen(' '.join(command[2:]))
             elif command[1] == "startpos":
                 ultrabrick.board.reset()
                 if len(command) > 2:

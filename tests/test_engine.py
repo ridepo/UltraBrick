@@ -135,6 +135,21 @@ class TestUCI(unittest.TestCase):
         board.push(result)
         self.assertTrue(board.is_checkmate())
 
+    def test_fen_moves(self):
+        board = chess.Board('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1')
+        board.push(chess.Move.from_uci('e2e4'))
+        try:
+            result = self.ultrabrick.play(board, chess.engine.Limit(time=0.5)).move
+        except chess.engine.EngineTerminatedError:
+            self.fail("Moves not parsed correctly")
+        self.assertIn(result, board.legal_moves)
+        board.push(chess.Move.from_uci('e8d7'))
+        try:
+            result = self.ultrabrick.play(board, chess.engine.Limit(time=0.5)).move
+        except chess.engine.EngineTerminatedError:
+            self.fail("Moves not parsed correctly")
+        self.assertIn(result, board.legal_moves)
+
 
     def test_mate(self):
         mates =[

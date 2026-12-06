@@ -1,7 +1,9 @@
+import chess
+
 def flip_table(table):
     flip_temp_table = list(table)
     for i in range(len(table)):
-        flip_temp_table[i] = table[i ^ 56]  # Tnx mucco
+        flip_temp_table[i] = table[chess.square_mirror(i)]
     return tuple(flip_temp_table)
 
 

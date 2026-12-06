@@ -3,6 +3,21 @@
 Releases before 0.3.0 are documented only in the annotated git tags
 (`git tag -n`).
 
+## 0.5.1 - 2026-12-06
+
+### Fixed
+- `position fen <FEN> moves <m1> <m2> ...` made the engine crash. The tokens before `moves` are now the FEN and the ones after it are played on the board, in order. This is the form a UCI client sends to continue a game that did not start from the standard position.
+
+### Changed
+- The piece-square tables for Black are mirrored with
+  `chess.square_mirror(square)` instead of `square ^ 56`.
+
+### Added
+- `TestUCI.test_fen_moves`: sends `position fen ... moves ...` to the engine
+  over UCI (two `play()` calls on a non-standard starting position, with one
+  and then two moves already played) and requires a legal move for the
+  position that results. The suite now has 24 tests.
+
 ## 0.5.0 - 2026-12-06
 
 ### Added
