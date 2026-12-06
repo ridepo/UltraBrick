@@ -3,6 +3,29 @@
 Releases before 0.3.0 are documented only in the annotated git tags
 (`git tag -n`).
 
+## 0.5.0 - 2026-12-06
+
+### Added
+- `go` understands `winc` and `binc` (increment, in milliseconds).
+- Four tests for the time management (23 tests in all):
+  - `test_calculate_time_ns`: the formula, including the cap and a nearly
+    empty clock.
+  - `test_search_depth_with_clock`: given a clock, the engine really
+    searches, both as White and as Black.
+  - `test_search_with_increment`: the side to move takes noticeably longer
+    when it is given an increment.
+  - `test_token_parsing`: `go btime ... wtime ...`, clocks in this order.
+
+### Changed
+- The `go` command is read token by token, in any order, instead of at fixed
+  positions. A value that is not a number or is missing is
+  ignored.
+
+### Fixed
+- `go btime <ms> wtime <ms>` (clocks in this order) made the engine search
+  forever and never answer: the clocks were only read at fixed positions
+  after `go`.
+
 ## 0.4.1 - 2026-11-29
 
 ### Fixed

@@ -15,6 +15,7 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 import copy
 import time
+
 import chess
 from chess import engine
 import PeSTO
@@ -42,6 +43,12 @@ def mvv_lva_eval(board, move):
         victim = board.piece_type_at(move.to_square)
     attacker = board.piece_type_at(move.from_square)
     return MVV_LVA_VALUE[victim] * 1000 - MVV_LVA_VALUE[attacker]
+
+def calculate_time_ns(base_time, increment):
+    available_time = base_time * 0.045 + increment * 0.2
+    roof_time = base_time * 0.1 - 20
+    available_time = min(available_time, roof_time) * 1000000
+    return available_time
 
 class UltraBrick:
     def __init__(self):
@@ -134,7 +141,7 @@ class UltraBrick:
         else:
             return False
 
-    def negamax_root(self, move_time, white_time, black_time):
+    def negamax_root(self, move_time, white_time, black_time, white_increment=0, black_increment=0):
         self.start_time = time.perf_counter_ns()
         self.nodes = 0
         best_eval = NEGATIVE_INFINITY
@@ -166,12 +173,12 @@ class UltraBrick:
             if white_time is None:
                 self.stop_time = 0
             else:
-                self.stop_time = self.start_time + white_time * 45000
+                self.stop_time = self.start_time + calculate_time_ns(white_time, white_increment)
         else:
             if black_time is None:
                 self.stop_time = 0
             else:
-                self.stop_time = self.start_time + black_time * 45000
+                self.stop_time = self.start_time + calculate_time_ns(black_time, black_increment)
         if len(moves_list) == 1:
             self.stop_time = min(self.stop_time, self.start_time + 2000000000)
 
@@ -223,6 +230,16 @@ class UltraBrick:
         print(f"info score {format_eval(best_eval)} depth {depth-1}", flush=True)
         return moves_list[0][0]
 
+def int_after_token(command, order, default):
+    result = default
+    if len(command) > order + 1:
+        try:
+            result = int(command[order + 1])
+        except ValueError:
+            pass
+    return result
+
+
 def main():
 
     ultrabrick = UltraBrick()
@@ -259,19 +276,24 @@ def main():
                         for move in command[3:]:
                             ultrabrick.board.push_uci(move)
 
-        elif command[0] == "go":  # TODO: command parsing needs to be redone
+        elif command[0] == "go":
             movetime = 0
             wtime = None
             btime = None
-            if len(command) > 1:
-                if command[1] == "movetime":
-                    movetime = int(command[2])
-            if len(command) > 3:
-                if command[1] == "wtime":
-                    wtime = int(command[2])
-                if command[3] == "btime":
-                    btime = int(command[4])
-            print(f"bestmove {ultrabrick.negamax_root(move_time=movetime, white_time=wtime, black_time=btime)}")
+            winc = 0
+            binc = 0
+            for order, token in enumerate(command):
+                if token == "movetime":
+                    movetime = int_after_token(order=order, command=command, default=0)
+                if token == "wtime":
+                    wtime = int_after_token(order=order, command=command, default=None)
+                if token == "btime":
+                    btime = int_after_token(order=order, command=command, default=None)
+                if token == "winc":
+                    winc = int_after_token(order=order, command=command, default=0)
+                if token == "binc":
+                    binc = int_after_token(order=order, command=command, default=0)
+            print(f"bestmove {ultrabrick.negamax_root(move_time=movetime, white_time=wtime, black_time=btime, white_increment=winc, black_increment=binc)}")
 
 if __name__ == "__main__":
     main()

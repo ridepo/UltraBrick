@@ -200,6 +200,58 @@ class TestTimeManagement(unittest.TestCase):
             self.fail("the engine returned no move")
         self.assertIn("bestmove", result, "no bestmove")
 
+    def test_token_parsing(self):
+        try:
+           result = subprocess.run([sys.executable, self.engine_path], input="position startpos\ngo btime 0 wtime 0\nquit", capture_output=True, text=True, timeout=5).stdout
+        except subprocess.TimeoutExpired:
+            self.fail("the engine returned no move")
+        self.assertIn("bestmove", result, "no bestmove")
+
+    def test_search_depth_with_clock(self):
+        positions = [
+            'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - ',
+            'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R b KQkq - '
+        ]
+        for fen in positions:
+            with self.subTest(fen=fen):
+                result = subprocess.run([sys.executable, self.engine_path], input=f"position fen {fen}\ngo btime 6000 wtime 6000\nquit", capture_output=True, text=True, timeout=10).stdout
+                self.assertIn("info depth 3", result, "no real search")
+
+
+    def test_search_with_increment(self):
+        positions = [
+            'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - ',
+            'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R b KQkq - '
+        ]
+        for fen in positions:
+            with self.subTest(fen=fen):
+                test_board = chess.Board(fen=fen)
+                if test_board.turn == chess.WHITE:
+                    winc = 6000
+                    binc = 0
+                else:
+                    winc = 0
+                    binc = 6000
+                start_time = time.perf_counter()
+                result_increment = subprocess.run([sys.executable, self.engine_path],
+                                         input=f"position fen {fen}\ngo btime 6000 wtime 6000 winc {winc} binc {binc}\nquit",
+                                         capture_output=True, text=True, timeout=10).stdout
+                elapsed_time_increment = time.perf_counter() - start_time
+                start_time = time.perf_counter()
+                result_no_increment = subprocess.run([sys.executable, self.engine_path],
+                                        input=f"position fen {fen}\ngo btime 6000 wtime 6000\nquit",
+                                        capture_output=True, text=True, timeout=10).stdout
+                elapsed_time_no_increment = time.perf_counter() - start_time
+                self.assertIn("info depth 3", result_increment, "no real search")
+                self.assertIn("info depth 3", result_no_increment, "no real search")
+                self.assertLess(elapsed_time_no_increment+0.1, elapsed_time_increment)
+
+
+    def test_calculate_time_ns(self):
+        self.assertAlmostEqual(UltraBrick.calculate_time_ns(60000,0), 2700000000, delta=0.1)
+        self.assertAlmostEqual(UltraBrick.calculate_time_ns(60000, 1000), 2900000000, delta=0.1)
+        self.assertAlmostEqual(UltraBrick.calculate_time_ns(1000, 10000000000), 80000000, delta=0.1)
+        self.assertLess(UltraBrick.calculate_time_ns(100, 0), 0)
 
 
 

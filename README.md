@@ -26,13 +26,7 @@ engine.
 
 Supported commands: `uci`, `isready`, `ucinewgame`, `position fen ...`,
 `position startpos [moves ...]`, `go movetime <ms>`,
-`go wtime <ms> btime <ms>`, `quit`.
-
-Time management: with `movetime` the engine searches for about 95% of the
-requested time; with `wtime`/`btime` it uses about 4.5% of its own remaining
-clock. When there is only one legal move, the search is capped at 2 seconds.
-The clock is checked only between root moves, so a move can take longer than
-requested. Increments (`winc`/`binc`) are ignored.
+`go wtime <ms> btime <ms> [winc <ms> binc <ms>]`, `quit`.
 
 ## Tests
 
