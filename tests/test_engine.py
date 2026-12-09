@@ -1,6 +1,7 @@
 import io
 import sys
 import unittest
+import unittest.mock
 import os
 import time
 import chess
@@ -9,6 +10,7 @@ import UltraBrick
 import contextlib
 import tempfile
 import subprocess
+import itertools
 
 
 class TestBasicFunctions(unittest.TestCase):
@@ -259,7 +261,7 @@ class TestTimeManagement(unittest.TestCase):
                 elapsed_time_no_increment = time.perf_counter() - start_time
                 self.assertIn("info depth 3", result_increment, "no real search")
                 self.assertIn("info depth 3", result_no_increment, "no real search")
-                self.assertLess(elapsed_time_no_increment+0.1, elapsed_time_increment)
+                self.assertLess(float(elapsed_time_no_increment+0.1), elapsed_time_increment)
 
 
     def test_calculate_time_ns(self):
@@ -269,4 +271,48 @@ class TestTimeManagement(unittest.TestCase):
         self.assertLess(UltraBrick.calculate_time_ns(100, 0), 0)
 
 
+
+class TestDepthOutput(unittest.TestCase):
+    def setUp(self) -> None:
+        self.ultrabrick = UltraBrick.UltraBrick()
+
+    def run_search(self, position="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR", iterations=1, extra_calls=0):
+        self.ultrabrick.set_fen(position)
+        root_moves = self.ultrabrick.board.legal_moves.count()
+        side_effect = itertools.chain([True] * (iterations * (root_moves + 1) + extra_calls), itertools.repeat(False))
+        with unittest.mock.patch.object(self.ultrabrick, "is_running", side_effect=side_effect):
+            with contextlib.redirect_stdout(io.StringIO()) as f:
+                self.ultrabrick.negamax_root(100000, 0, 0)
+                return f.getvalue()
+
+
+    def test_partial_depth(self):
+        tests = [('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR', 0, 1),
+                 ('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR', 0, 2),
+                 ('r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -', 0, 2),
+                 ('r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -', 1, 3),
+                 ('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR', 1, 1),
+                 ('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR', 1, 2),
+                 ('r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -', 2, 2),
+                 ('r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -', 3, 3)]
+        for position, iterations, extra_calls in tests:
+            with self.subTest(position=position, iterations=iterations, extra_calls=extra_calls):
+                result = self.run_search(position=position, iterations=iterations, extra_calls=extra_calls)
+                penultimate_line = result.splitlines()[-2]
+                last_line = result.splitlines()[-1]
+                self.assertRegex(penultimate_line, rf"^info depth {iterations} seldepth {iterations+1} nodes")
+                self.assertRegex(last_line, rf"^info score (cp|mate) -?\d+ depth {iterations} seldepth {iterations+1}$")
+
+    def test_full_depth(self):
+        tests = [('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR', 0, 0),
+                 ('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR', 1, 0),
+                 ('r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -', 2, 0),
+                 ('r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq -', 3, 0)]
+        for position, iterations, extra_calls in tests:
+            with self.subTest(position=position, iterations=iterations, extra_calls=extra_calls):
+                result = self.run_search(position=position, iterations=iterations, extra_calls=extra_calls)
+                lines = result.splitlines()
+                if len(lines) > 1:
+                    self.assertRegex(lines[-2], rf"^info depth {iterations} nodes")
+                self.assertRegex(lines[-1], rf"^info score (cp|mate) -?\d+ depth {iterations}$")
 

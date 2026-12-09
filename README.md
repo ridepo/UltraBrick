@@ -7,6 +7,9 @@ manager.
 - Evaluation: PeSTO's tapered piece-square tables (`PeSTO.py`).
 - Search: negamax with alpha-beta pruning, MVV-LVA move ordering and
   iterative deepening, with mate-distance reporting.
+- Search reporting: the `info` lines give the last depth searched for every
+  move (`depth`). If the clock stops an iteration half way, that iteration is
+  reported with `seldepth` (the depth reached for some of the moves only).
 - Built on [python-chess](https://python-chess.readthedocs.io/).
 
 ## Requirements

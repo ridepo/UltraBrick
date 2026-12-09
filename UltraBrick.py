@@ -95,8 +95,11 @@ class UltraBrick:
 
         return engine.Cp(int(value))
 
-    def print_info(self, depth, best_eval, best_move):
-        print(f"info depth {depth} nodes {self.nodes} "
+    def print_info(self, depth, best_eval, best_move, seldepth=None):
+
+        seldepth_part = f"seldepth {seldepth} " if seldepth else ""
+
+        print(f"info depth {depth} {seldepth_part}nodes {self.nodes} "
               f"nps {int((self.nodes * 1000000000) / (time.perf_counter_ns() - self.start_time))} "
               f"score {format_eval(best_eval)} pv {best_move}",
               flush=True)
@@ -183,6 +186,8 @@ class UltraBrick:
             self.stop_time = min(self.stop_time, self.start_time + 2000000000)
 
         # Iterate search at increasing depth until time runs out.
+        completed_loop = True
+        best_eval = moves_list[0][1]
         while self.is_running():
             alpha = NEGATIVE_INFINITY
             beta = POSITIVE_INFINITY
@@ -221,13 +226,19 @@ class UltraBrick:
                 if best_eval == engine.Mate(-((depth + 1) // 2)):  # best move is shortest mate possible for opponent
                     self.nodes += 1
                     self.print_info(depth, best_eval, best_move)
-                    print(f"info score {format_eval(best_eval)} depth {depth - 1}", flush=True)
+                    print(f"info score {format_eval(best_eval)} depth {depth}", flush=True)
                     return best_move
-
-            self.print_info(depth, best_eval, best_move)
+                self.print_info(depth=depth, best_eval=best_eval, best_move=best_move)
+            else:
+                self.print_info(depth=depth-1, best_eval=best_eval, best_move=best_move, seldepth=depth)
             depth += 1
+
         self.nodes += 1
-        print(f"info score {format_eval(best_eval)} depth {depth-1}", flush=True)
+        if completed_loop:
+            print(f"info score {format_eval(best_eval)} depth {depth - 1}", flush=True)
+        else:
+            print(f"info score {format_eval(best_eval)} depth {depth - 2} seldepth {depth-1}", flush=True)
+
         return moves_list[0][0]
 
 def int_after_token(command, order, default):

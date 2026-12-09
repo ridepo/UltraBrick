@@ -3,6 +3,36 @@
 Releases before 0.3.0 are documented only in the annotated git tags
 (`git tag -n`).
 
+## 0.5.2 - 2026-12-09
+
+### Fixed
+- The `depth` reported in the `info` lines was too high when the clock ran
+  out in the middle of an iteration. The iteration that had been cut short
+  was announced as completed, and the final `info score ... depth N` line
+  overstated the depth as well. Now `depth` is the last depth searched for
+  every move, and an iteration that did not finish is reported as
+  `info depth N seldepth N+1 ...`, with `seldepth` being the depth that was
+  reached only for some of the moves. The final `info score` line carries
+  `seldepth` only in that case.
+- When the engine stops because every move loses by force, the final
+  `info score` line reported a depth one too low (`depth N-1`). It now
+  reports the depth that was searched.
+- With no time to search (for example `go wtime 0 btime 0`) the engine
+  reported `score mate 0` although it had not searched at all. It now
+  reports `score cp 0`. The move it answers with is unchanged.
+
+### Changed
+- `print_info` takes an optional `seldepth` argument.
+
+### Added
+- `TestDepthOutput`: replaces `is_running` with a stub that allows a given
+  number of calls, so the search stops after an exact number of root moves,
+  and checks the `info` lines. `test_full_depth` stops the search right after
+  a complete iteration (no `seldepth`), `test_partial_depth` in the middle of
+  an iteration, at several depths and in two positions (`seldepth` present,
+  one ply above `depth`). The tests do not depend on the evaluation. The
+  suite now has 26 tests.
+
 ## 0.5.1 - 2026-12-06
 
 ### Fixed
