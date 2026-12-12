@@ -20,12 +20,10 @@ class TestBasicFunctions(unittest.TestCase):
         self.assertEqual(UltraBrick.format_eval(engine.Cp(10)), 'cp 10')
         self.assertEqual(UltraBrick.format_eval(engine.Cp(-10)), 'cp -10')
 
-
     def test_format_eval_mate(self):
         self.assertEqual(UltraBrick.format_eval(engine.Mate(0)), 'mate 0')
         self.assertEqual(UltraBrick.format_eval(engine.Mate(1)), 'mate 1')
         self.assertEqual(UltraBrick.format_eval(engine.Mate(-3)), 'mate -3')
-
 
     def test_infinities(self):
         self.assertLess(UltraBrick.NEGATIVE_INFINITY, UltraBrick.POSITIVE_INFINITY)
@@ -36,7 +34,9 @@ class TestBasicFunctions(unittest.TestCase):
         self.assertLess(engine.Cp(10), UltraBrick.POSITIVE_INFINITY)
         self.assertLess(engine.Mate(10), UltraBrick.POSITIVE_INFINITY)
 
+
 class TestPositionEval(unittest.TestCase):
+
     def setUp(self) -> None:
         self.ultrabrick = UltraBrick.UltraBrick()
 
@@ -54,7 +54,9 @@ class TestPositionEval(unittest.TestCase):
         self.ultrabrick.board = self.ultrabrick.board.mirror()
         self.assertEqual(self.ultrabrick.position_eval(), temp_eval)
 
+
 class TestSearchEval(unittest.TestCase):
+
     def setUp(self) -> None:
         self.ultrabrick = UltraBrick.UltraBrick()
 
@@ -81,7 +83,9 @@ class TestSearchEval(unittest.TestCase):
         self.assertEqual(results_number, 1)
         self.assertEqual(result, "mate 1")
 
+
 class TestSearchDepthEval(unittest.TestCase):
+
     def setUp(self) -> None:
         self.ultrabrick = UltraBrick.UltraBrick()
 
@@ -102,7 +106,9 @@ class TestSearchDepthEval(unittest.TestCase):
         self.assertEqual(result, engine.Cp(149))
         self.assertLess(self.ultrabrick.nodes, 5000)
 
+
 class TestUCI(unittest.TestCase):
+
     def setUp(self) -> None:
         test_dir = os.path.dirname(os.path.abspath(__file__))
         engine_path = os.path.join(test_dir, '..', 'UltraBrick.py')
@@ -180,6 +186,7 @@ class TestUCI(unittest.TestCase):
         durata = time.perf_counter() - start_time
         self.assertLess(durata, 3)
 
+
 class TestAgainstPublished(unittest.TestCase):
 
     @classmethod
@@ -188,7 +195,6 @@ class TestAgainstPublished(unittest.TestCase):
         test_dir = os.path.dirname(os.path.abspath(__file__))
         archive = subprocess.run(["git", "archive", "0.2.0"], stdout=subprocess.PIPE, check=True, cwd=os.path.join(test_dir, '..'))
         subprocess.run(["tar", "-x", "-C", cls.t.name], input=archive.stdout, check=True)
-
         engine_path = os.path.join(cls.t.name, 'UltraBrick.py')
         cls.ultrabrick_published = engine.SimpleEngine.popen_uci([sys.executable, engine_path])
 
@@ -208,7 +214,6 @@ class TestAgainstPublished(unittest.TestCase):
 
 
 class TestTimeManagement(unittest.TestCase):
-
 
     def setUp(self) -> None:
         test_dir = os.path.dirname(os.path.abspath(__file__))
@@ -237,7 +242,6 @@ class TestTimeManagement(unittest.TestCase):
             with self.subTest(fen=fen):
                 result = subprocess.run([sys.executable, self.engine_path], input=f"position fen {fen}\ngo btime 6000 wtime 6000\nquit", capture_output=True, text=True, timeout=10).stdout
                 self.assertIn("info depth 3", result, "no real search")
-
 
     def test_search_with_increment(self):
         positions = [
@@ -275,8 +279,8 @@ class TestTimeManagement(unittest.TestCase):
         self.assertLess(UltraBrick.calculate_time_ns(100, 0), 0)
 
 
-
 class TestDepthOutput(unittest.TestCase):
+
     def setUp(self) -> None:
         self.ultrabrick = UltraBrick.UltraBrick()
 
@@ -288,7 +292,6 @@ class TestDepthOutput(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()) as f:
                 self.ultrabrick.negamax_root(100000, 0, 0)
                 return f.getvalue()
-
 
     def test_partial_depth(self):
         tests = [('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR', 0, 1),
@@ -319,4 +322,3 @@ class TestDepthOutput(unittest.TestCase):
                 if len(lines) > 1:
                     self.assertRegex(lines[-2], rf"^info depth {iterations} nodes")
                 self.assertRegex(lines[-1], rf"^info score (cp|mate) -?\d+ depth {iterations}$")
-
