@@ -184,6 +184,25 @@ class TestUCI(unittest.TestCase):
         durata = time.perf_counter() - start_time
         self.assertLess(durata, 3)
 
+    def test_positions_in_a_row(self):
+        positions = [
+            'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+            'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
+            '8/8/8/8/8/8/8/K6k w - - 0 1',
+            'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3',
+            'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+            '8/8/8/8/8/8/8/K6k b - - 0 1',
+            'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+        ]
+        for fen in positions:
+            with self.subTest(fen=fen):
+                board = chess.Board(fen)
+                result = self.ultrabrick.play(board, chess.engine.Limit(time=0.5))
+                if board.legal_moves.count() == 0:
+                    self.assertIsNone(result.move)
+                else:
+                    self.assertIn(result.move, board.legal_moves)
+
 
 class TestAgainstPublished(unittest.TestCase):
 
