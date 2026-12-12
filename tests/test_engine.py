@@ -155,17 +155,21 @@ class TestUCI(unittest.TestCase):
 
     def test_mate(self):
         mates =[
-            ('1rb5/4r3/3p1npb/3kp1P1/1P3P1P/5nR1/2Q1BK2/bN4NR w - - 0 1', 1),
-            ('8/6qr/4K3/8/8/6b1/8/2k5 b - - 0 1', 1),
-            ('2r3k1/p4p2/3Rp2p/1p2Pqp1/6K1/1P4P1/P3Q2P/8 w - - 3 3', -1),
-            ('r1bq2r1/b4pk1/p1pp1p1Q/1p2pP2/1P2P1PB/3P4/1PP3P1/R3K2R b - - 1 1', -1),
-            ('8/1N2N3/2r5/3qp2R/QP2kp1K/5R2/6B1/6B1 w - - 0 1', 2),
-            ('2r3k1/p4p2/3Rp1qp/1p2P1pK/8/1P4P1/P3Q2P/8 w - - 1 2', -2)
+            ('1rb5/4r3/3p1npb/3kp1P1/1P3P1P/5nR1/2Q1BK2/bN4NR w - - 0 1', 1, 5),
+            ('8/6qr/4K3/8/8/6b1/8/2k5 b - - 0 1', 1,5 ),
+            ('2r3k1/p4p2/3Rp2p/1p2Pqp1/6K1/1P4P1/P3Q2P/8 w - - 3 3', -1, 5),
+            ('r1bq2r1/b4pk1/p1pp1p1Q/1p2pP2/1P2P1PB/3P4/1PP3P1/R3K2R b - - 1 1', -1, 5),
+            ('8/1N2N3/2r5/3qp2R/QP2kp1K/5R2/6B1/6B1 w - - 0 1', 2, 5),
+            ('2r3k1/p4p2/3Rp1qp/1p2P1pK/8/1P4P1/P3Q2P/8 w - - 1 2', -2, 5),
+            ('r1b3kr/ppp1Bp1p/1b6/n2P4/2p3q1/2Q2N2/P4PPP/RN2R1K1 w - - 1 0', 3, 240),
+            ('r2n1rk1/1ppb2pp/1p1p4/3Ppq1n/2B3P1/2P4P/PP1N1P1K/R2Q1RN1 b - - 0 1', 3, 240),
+            ('8/1k6/5b2/2q5/8/2rK4/8/8 w - - 0 1', -3, 240),
+            ('2N5/8/1K6/8/k7/3R4/8/8 b - - 0 1', -3, 240)
         ]
-        for fen, moves_to_mate in mates:
+        for fen, moves_to_mate, search_time  in mates:
             with self.subTest(fen=fen):
                 board = chess.Board(fen)
-                result = self.ultrabrick.play(board, info=chess.engine.INFO_SCORE, limit=chess.engine.Limit(time=5))
+                result = self.ultrabrick.play(board, info=chess.engine.INFO_SCORE, limit=chess.engine.Limit(time=search_time))
                 self.assertEqual(result.info['score'].relative, chess.engine.Mate(moves_to_mate))
 
 
