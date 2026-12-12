@@ -158,26 +158,24 @@ class TestUCI(unittest.TestCase):
             self.fail("Moves not parsed correctly")
         self.assertIn(result, board.legal_moves)
 
-
     def test_mate(self):
         mates =[
             ('1rb5/4r3/3p1npb/3kp1P1/1P3P1P/5nR1/2Q1BK2/bN4NR w - - 0 1', 1, 5),
-            ('8/6qr/4K3/8/8/6b1/8/2k5 b - - 0 1', 1,5 ),
+            ('8/6qr/4K3/8/8/6b1/8/2k5 b - - 0 1', 1, 5),
             ('2r3k1/p4p2/3Rp2p/1p2Pqp1/6K1/1P4P1/P3Q2P/8 w - - 3 3', -1, 5),
             ('r1bq2r1/b4pk1/p1pp1p1Q/1p2pP2/1P2P1PB/3P4/1PP3P1/R3K2R b - - 1 1', -1, 5),
             ('8/1N2N3/2r5/3qp2R/QP2kp1K/5R2/6B1/6B1 w - - 0 1', 2, 5),
             ('2r3k1/p4p2/3Rp1qp/1p2P1pK/8/1P4P1/P3Q2P/8 w - - 1 2', -2, 5),
-            ('r1b3kr/ppp1Bp1p/1b6/n2P4/2p3q1/2Q2N2/P4PPP/RN2R1K1 w - - 1 0', 3, 240),
-            ('r2n1rk1/1ppb2pp/1p1p4/3Ppq1n/2B3P1/2P4P/PP1N1P1K/R2Q1RN1 b - - 0 1', 3, 240),
-            ('8/1k6/5b2/2q5/8/2rK4/8/8 w - - 0 1', -3, 240),
-            ('2N5/8/1K6/8/k7/3R4/8/8 b - - 0 1', -3, 240)
+            ('r1b3kr/ppp1Bp1p/1b6/n2P4/2p3q1/2Q2N2/P4PPP/RN2R1K1 w - - 1 0', 3, 60),
+            ('r2n1rk1/1ppb2pp/1p1p4/3Ppq1n/2B3P1/2P4P/PP1N1P1K/R2Q1RN1 b - - 0 1', 3, 60),
+            ('8/1k6/5b2/2q5/8/2rK4/8/8 w - - 0 1', -3, 60),
+            ('2N5/8/1K6/8/k7/3R4/8/8 b - - 0 1', -3, 60)
         ]
-        for fen, moves_to_mate, search_time  in mates:
+        for fen, moves_to_mate, move_time in mates:
             with self.subTest(fen=fen):
                 board = chess.Board(fen)
-                result = self.ultrabrick.play(board, info=chess.engine.INFO_SCORE, limit=chess.engine.Limit(time=search_time))
+                result = self.ultrabrick.play(board, info=chess.engine.INFO_SCORE, limit=chess.engine.Limit(time=move_time))
                 self.assertEqual(result.info['score'].relative, chess.engine.Mate(moves_to_mate))
-
 
     def test_time_limit(self):
         board = chess.Board()
@@ -271,6 +269,17 @@ class TestTimeManagement(unittest.TestCase):
                 self.assertIn("info depth 3", result_no_increment, "no real search")
                 self.assertLess(float(elapsed_time_no_increment+0.1), elapsed_time_increment)
 
+    def test_one_legal_move(self):
+        fen='3rkbr1/pppb1pp1/2np3n/4p2p/P1Q1P1B1/4R3/1PPP1qPP/1NB2KNR w - - 0 16'
+        start_time = time.perf_counter()
+        try:
+            result = subprocess.run([sys.executable, self.engine_path], input=f"position fen {fen}\ngo\nquit",
+                                          capture_output=True, text=True, timeout=15).stdout
+        except subprocess.TimeoutExpired:
+            self.fail("no answer within 15 s")
+        elapsed_time = time.perf_counter() - start_time
+        self.assertLess(float(elapsed_time), 10)
+        self.assertIn("bestmove f1f2", result)
 
     def test_calculate_time_ns(self):
         self.assertAlmostEqual(UltraBrick.calculate_time_ns(60000,0), 2700000000, delta=0.1)

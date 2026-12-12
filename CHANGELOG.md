@@ -3,6 +3,31 @@
 Releases before 0.3.0 are documented only in the annotated git tags
 (`git tag -n`).
 
+## 0.5.3 - 2026-12-12
+
+### Fixed
+- With only one legal move the engine is supposed to answer after about two
+  seconds at most, but the cap did not work when no time limit was given:
+  `go` alone, or `go infinite`, never ended. The cap is now applied in that
+  case too. In a quiet position with a single legal move, `go` answers in
+  about 3.5 seconds (the cap, plus the time to finish the iteration that is
+  running).
+
+### Changed
+- `stop_time` is `None` when there is no time limit, instead of `0`.
+  Searches with `movetime` or a clock are not affected.
+
+### Added
+- `TestTimeManagement.test_one_legal_move`: sends `go` without any limit to
+  the engine in a quiet position with a single legal move and requires the
+  move within 15 seconds, and a total time under 10 seconds. A position where
+  the only move loses to mate in one would not do, because the engine leaves
+  at once when every move is lost.
+- `test_mate` also checks mate in 3 and mate in -3 (two positions each, one
+  with White and one with Black to move), with a time limit for every
+  position: 5 seconds up to mate in 2 and 60 seconds for mate in 3. The suite
+  now has 27 tests.
+
 ## 0.5.2 - 2026-12-09
 
 ### Fixed

@@ -58,7 +58,7 @@ class UltraBrick:
         self.player = chess.WHITE
         self.nodes = 0
         self.start_time = 0
-        self.stop_time = 0
+        self.stop_time = None
         self.middlegame_tables, self.endgame_tables = PeSTO.init_tables()
 
     def set_fen(self, fen_string):
@@ -139,7 +139,7 @@ class UltraBrick:
         return best_eval
 
     def is_running(self):
-        if self.stop_time == 0 or time.perf_counter_ns() < self.stop_time:
+        if self.stop_time is None or time.perf_counter_ns() < self.stop_time:
             return True
         else:
             return False
@@ -174,16 +174,20 @@ class UltraBrick:
             self.stop_time = self.start_time + move_time * 950000
         elif self.board.turn == chess.WHITE:
             if white_time is None:
-                self.stop_time = 0
+                self.stop_time = None
             else:
                 self.stop_time = self.start_time + calculate_time_ns(white_time, white_increment)
         else:
             if black_time is None:
-                self.stop_time = 0
+                self.stop_time = None
             else:
                 self.stop_time = self.start_time + calculate_time_ns(black_time, black_increment)
         if len(moves_list) == 1:
-            self.stop_time = min(self.stop_time, self.start_time + 2000000000)
+            cap_time = self.start_time + 2000000000
+            if self.stop_time is None:
+                self.stop_time = cap_time
+            else:
+                self.stop_time = min(self.stop_time, cap_time)
 
         # Iterate search at increasing depth until time runs out.
         completed_loop = True
